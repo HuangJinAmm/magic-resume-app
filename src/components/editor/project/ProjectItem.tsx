@@ -14,6 +14,7 @@ import ThemeModal from "@/components/shared/ThemeModal";
 import { useTranslations } from "@/i18n/compat/client";
 import { Project } from "@/types/resume";
 import { Input } from "@/components/ui/input";
+import LogoSelector from "@/components/shared/LogoSelector";
 
 interface ProjectEditorProps {
   project: Project;
@@ -46,6 +47,25 @@ const ProjectEditor: React.FC<ProjectEditorProps> = ({ project, onSave }) => {
             value={project.role}
             onChange={(value) => handleChange("role", value)}
             placeholder={t("placeholders.role")}
+          />
+        </div>
+        <div className="bg-card rounded-xl p-3 border border-border">
+          <LogoSelector
+            logo={project.logo}
+            config={project.logoConfig}
+            onLogoChange={(logo, config) => {
+              onSave({
+                ...project,
+                logo: logo || "",
+                logoConfig: config,
+              });
+            }}
+            onConfigChange={(config) => {
+              onSave({
+                ...project,
+                logoConfig: config,
+              });
+            }}
           />
         </div>
         <div className="space-y-2">
@@ -103,8 +123,11 @@ const ProjectEditor: React.FC<ProjectEditorProps> = ({ project, onSave }) => {
 };
 
 const ProjectItem = ({ project }: { project: Project }) => {
-  const { updateProjects, deleteProject, setDraggingProjectId } =
-    useResumeStore();
+  const updateProjects = useResumeStore((state) => state.updateProjects);
+  const deleteProject = useResumeStore((state) => state.deleteProject);
+  const setDraggingProjectId = useResumeStore(
+    (state) => state.setDraggingProjectId
+  );
   const dragControls = useDragControls();
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [isUpdating, setIsUpdating] = useState(false);
@@ -156,7 +179,7 @@ const ProjectItem = ({ project }: { project: Project }) => {
           setDraggingProjectId(null);
         }}
         className={cn(
-          "w-12 flex items-center justify-center border-r shrink-0 touch-none",
+          "w-12 flex items-center justify-center border-e shrink-0 touch-none",
           "border-border",
           expandedId === project.id
             ? "cursor-not-allowed"
@@ -198,7 +221,7 @@ const ProjectItem = ({ project }: { project: Project }) => {
               {project.name || "未命名项目"}
             </h3>
           </div>
-          <div className="flex items-center gap-2 ml-4 shrink-0">
+          <div className="flex items-center gap-2 ms-4 shrink-0">
             <Button
               variant="ghost"
               size="sm"

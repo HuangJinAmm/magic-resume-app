@@ -10,6 +10,41 @@ function payload(protocol: AIProtocol, text: string) {
   if (protocol === "responses") return { status: "completed", output: [{ type: "message", content: [{ type: "output_text", text }] }] };
   return { choices: [{ finish_reason: "stop", message: { content: text } }] };
 }
+
+test("OrcaRouter connection tests expose the upstream error with credentials redacted", async () => {
+  const connection = { ...createModelProfile("orcarouter", "test"), apiKey: "private-test-key", model: "fixture/chat" };
+  let calls = 0;
+  const response = await handleTextRequest(new Request("http://localhost/api/ai-test", {
+    method: "POST", body: JSON.stringify({ connection }),
+  }), "test", async () => {
+    calls++;
+    return Response.json({ error: {
+      code: "insufficient_user_quota", message: `Insufficient credits for ${connection.apiKey}`,
+    } }, { status: 402, headers: { "x-request-id": "fixture-request" } });
+  });
+  assert.equal(response.status, 402);
+  assert.equal(calls, 1);
+  const body = await response.json();
+  assert.deepEqual(body.upstream, {
+    status: 402, code: "insufficient_user_quota",
+    message: "Insufficient credits for [REDACTED]", requestId: "fixture-request",
+  });
+  assert.equal(body.error.message, "HTTP 402 · insufficient_user_quota · Insufficient credits for [REDACTED] · Request ID: fixture-request");
+  assert.equal(JSON.stringify(body).includes(connection.apiKey), false);
+});
+
+test("upstream error disclosure is limited to OrcaRouter connection tests", async () => {
+  for (const [provider, task] of [["openai", "test"], ["orcarouter", "grammar"]] as const) {
+    const connection = { ...createModelProfile(provider, "test"), apiKey: "private-key", model: "fixture/chat" };
+    const response = await handleTextRequest(new Request("http://localhost/api", {
+      method: "POST", body: JSON.stringify({ connection, content: "resume content" }),
+    }), task, async () => Response.json({ error: { message: "private upstream body" } }, { status: 402 }));
+    assert.deepEqual(await response.json(), {
+      code: "upstreamError", error: { code: "upstreamError", message: "AI request failed (upstreamError)" },
+    });
+  }
+});
+
 for (const provider of AI_PROVIDERS) {
   test(`${provider}: same model configuration supports text testing and grammar`, async () => {
     const connection = { ...createModelProfile(provider, "test"), apiKey: "test-key", model: "test-model" };
@@ -17,7 +52,18 @@ for (const provider of AI_PROVIDERS) {
       const request = new Request("http://localhost/api", { method: "POST", body: JSON.stringify({ connection, content: "简历正文" }) });
       const response = await handleTextRequest(request, task, (async (_url, options) => {
         assert.ok((String(_url) + String(options?.body)).includes("test-model"));
+        if (provider === "88api") assert.equal(String(_url), "https://api.88api.net/v1/chat/completions");
+        if (task === "test") {
+          const sent = String(options?.body);
+          assert.ok(sent.includes("Test this connection."));
+          assert.ok(sent.includes("Reply with exactly OK."));
+          assert.ok(!sent.includes("简历正文"));
+          assert.ok(!sent.includes("image"));
+        }
         assert.equal(options?.redirect, "manual");
+        const upstream = JSON.parse(String(options?.body));
+        if (provider === "deepseek" && task === "grammar") assert.deepEqual(upstream.thinking, { type: "disabled" });
+        else assert.equal(upstream.thinking, undefined);
         return Response.json(payload(connection.protocol, task === "test" ? "OK" : '{"errors":[]}'));
       }) as typeof fetch);
       assert.equal(response.status, 200);
@@ -61,4 +107,50 @@ test("polish returns incremental plain text from the configured provider", async
     return new Response('data: {"choices":[{"delta":{"content":"Updated "}}]}\n\ndata: {"choices":[{"delta":{"content":"resume"}}]}\n\ndata: [DONE]\n\n');
   }) as typeof fetch);
   assert.equal(await response.text(), "Updated resume");
+});
+
+test("legacy DeepSeek requests disable thinking only for grammar", async () => {
+  for (const task of ["grammar", "polish", "test"] as const) {
+    const request = new Request("http://localhost/api", {
+      method: "POST",
+      body: JSON.stringify({ modelType: "deepseek", apiKey: "legacy-key", content: "original" }),
+    });
+    const response = await handleTextRequest(request, task, (async (url, options) => {
+      const body = JSON.parse(String(options?.body));
+      assert.equal(String(url), "https://api.deepseek.com/v1/chat/completions");
+      assert.equal(body.model, "deepseek-flash");
+      if (task === "grammar") assert.deepEqual(body.thinking, { type: "disabled" });
+      else assert.equal(body.thinking, undefined);
+      if (task === "polish") {
+        assert.equal(body.stream, true);
+        return new Response('data: {"choices":[{"delta":{"content":"Updated resume"}}]}\n\ndata: [DONE]\n\n');
+      }
+      return Response.json(payload("chat-completions", task === "test" ? "OK" : '{"errors":[]}'));
+    }) as typeof fetch);
+    assert.equal(response.status, 200);
+    if (task === "polish") assert.equal(await response.text(), "Updated resume");
+    else if (task === "test") assert.deepEqual(await response.json(), { ok: true });
+    else assert.deepEqual(JSON.parse((await response.json()).choices[0].message.content), { errors: [] });
+  }
+});
+
+test("configured DeepSeek Pro polish keeps the selected model and default thinking", async () => {
+  const connection = { ...createModelProfile("deepseek", "pro"), apiKey: "key", model: "deepseek-v4-pro" };
+  const response = await handleTextRequest(new Request("http://localhost/api", {
+    method: "POST",
+    body: JSON.stringify({ connection, content: "original" }),
+  }), "polish", (async (_url, options) => {
+    const body = JSON.parse(String(options?.body));
+    assert.equal(body.model, "deepseek-v4-pro");
+    assert.equal(body.thinking, undefined);
+    return new Response('data: {"choices":[{"delta":{"reasoning_content":"Planning changes"}}]}\n\ndata: {"choices":[{"delta":{"content":"Updated"}}]}\n\ndata: [DONE]\n\n');
+  }) as typeof fetch);
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), "Updated");
+});
+
+test("DeepSeek image parsing requests retain their default thinking behavior", () => {
+  const connection = { ...createModelProfile("deepseek", "flash"), apiKey: "key" };
+  const built = buildAIRequest(connection, { system: "Parse resume", text: "Read page", images: ["data:image/png;base64,AA=="], json: true });
+  assert.equal("thinking" in built.body, false);
 });

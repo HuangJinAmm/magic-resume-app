@@ -2,6 +2,7 @@ import React from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import SectionTitle from "./SectionTitle";
 import SectionWrapper from "../../shared/SectionWrapper";
+import SectionLogo from "../../shared/SectionLogo";
 import { GlobalSettings, CustomItem } from "@/types/resume";
 import { normalizeRichTextContent } from "@/lib/richText";
 import { formatDateString } from "@/lib/utils";
@@ -31,6 +32,7 @@ const CustomSection = ({ sectionId, title, items, globalSettings, showTitle = tr
                             {/* 不对称网格对齐头部 */}
                             <div className="flex items-baseline justify-between gap-3">
                                 <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-1">
+                                    <SectionLogo src={item.logo} config={item.logoConfig} size={globalSettings?.subheaderSize || 16} />
                                     <h4 
                                         className="font-extrabold text-slate-800 tracking-tight"
                                         style={{ fontSize: `${globalSettings?.subheaderSize || 16}px` }}
@@ -49,7 +51,7 @@ const CustomSection = ({ sectionId, title, items, globalSettings, showTitle = tr
                                 <div 
                                     className="ml-auto self-center font-mono text-slate-400 bg-slate-50 border border-slate-100/80 px-2 py-0.5 rounded text-[11px] font-semibold shrink-0"
                                 >
-                                    {formatDateString(item.dateRange, locale)}
+                                    {formatDateString(item.dateRange, locale, globalSettings?.dateFormat)}
                                 </div>
                             </div>
 
@@ -88,4 +90,4 @@ const CustomSection = ({ sectionId, title, items, globalSettings, showTitle = tr
     );
 };
 
-export default CustomSection;
+export default React.memo(CustomSection);

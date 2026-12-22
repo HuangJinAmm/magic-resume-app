@@ -1,6 +1,7 @@
+import { getResumePhotoSrc } from "@/lib/resumePhoto";
 import React from "react";
 import { motion } from "framer-motion";
-import * as Icons from "lucide-react";
+import { getResumeIcon } from "../../shared/resumeIcons";
 import { cn, formatDateString } from "@/lib/utils";
 import { BasicInfo, getBorderRadiusValue, GlobalSettings } from "@/types/resume";
 import { ResumeTemplate } from "@/types/template";
@@ -24,7 +25,7 @@ const BaseInfo = ({ basic = {} as BasicInfo, globalSettings, template }: BaseInf
     const layout = basic?.layout || "left";
 
     const getIcon = (iconName: string | undefined) => {
-        const IconComponent = Icons[iconName as keyof typeof Icons] as React.ElementType;
+        const IconComponent = getResumeIcon(iconName);
         return IconComponent ? (
             <span className="inline-flex h-[1.5em] shrink-0 items-center">
                 <IconComponent className="h-4 w-4 shrink-0" />
@@ -40,11 +41,11 @@ const BaseInfo = ({ basic = {} as BasicInfo, globalSettings, template }: BaseInf
         return basic.fieldOrder
             .filter((field) => field.visible !== false && field.key !== "name" && field.key !== "title")
             .map((field) => ({
-                key: field.key, value: field.key === "birthDate" && basic[field.key] ? formatDateString(basic[field.key] as string, locale) : (basic[field.key] as string),
+                key: field.key, value: field.key === "birthDate" && basic[field.key] ? formatDateString(basic[field.key] as string, locale, globalSettings?.dateFormat) : (basic[field.key] as string),
                 icon: basic.icons?.[field.key] || "User", label: field.label, visible: field.visible, custom: field.custom,
             }))
             .filter((item) => Boolean(item.value));
-    }, [basic]);
+    }, [basic, locale, globalSettings?.dateFormat]);
 
     const allFields = [
         ...getOrderedFields,
@@ -59,7 +60,7 @@ const BaseInfo = ({ basic = {} as BasicInfo, globalSettings, template }: BaseInf
     const PhotoComponent = basic.photo && basic.photoConfig?.visible && (
         <motion.div layout="position">
             <div style={{ width: `${basic.photoConfig?.width || 100}px`, height: `${basic.photoConfig?.height || 100}px`, borderRadius: getBorderRadiusValue(basic.photoConfig || { borderRadius: "none", customBorderRadius: 0 }), overflow: "hidden" }}>
-                <img src={basic.photo} alt={`${basic.name}'s photo`} className="w-full h-full object-cover" />
+                <img src={getResumePhotoSrc(basic.photo)} alt={`${basic.name}'s photo`} className="w-full h-full object-cover" />
             </div>
         </motion.div>
     );
@@ -96,13 +97,13 @@ const BaseInfo = ({ basic = {} as BasicInfo, globalSettings, template }: BaseInf
                             {useIconMode ? (
                                 <div className="flex min-w-0 items-start gap-1" style={{ color: "#fff" }}>
                                     {getIcon(item.icon)}
-                                    {item.key === "email" ? <a href={`mailto:${item.value}`} className="min-w-0 underline [overflow-wrap:anywhere]" style={{ color: "#fff" }}>{item.value}</a> : customFieldHref ? <a href={customFieldHref} target="_blank" rel="noopener noreferrer" className="min-w-0 underline [overflow-wrap:anywhere]" style={{ color: "#fff" }}>{item.value}</a> : <span className="min-w-0 [overflow-wrap:anywhere]" style={{ color: "#fff" }}>{item.value}</span>}
+                                    {item.key === "email" ? <a href={`mailto:${item.value}`} className={cn("min-w-0 [overflow-wrap:anywhere]", basic.emailUnderline ? "underline" : "no-underline")} style={{ color: "#fff" }}>{item.value}</a> : customFieldHref ? <a href={customFieldHref} target="_blank" rel="noopener noreferrer" className="min-w-0 underline [overflow-wrap:anywhere]" style={{ color: "#fff" }}>{item.value}</a> : <span className="min-w-0 [overflow-wrap:anywhere]" style={{ color: "#fff" }}>{item.value}</span>}
                                 </div>
                             ) : (
                                 <div className="flex min-w-0 items-start gap-2" style={{ color: "#fff" }}>
                                     {!item.custom && <span className="shrink-0" style={{ color: "#fff" }}>{t(`basicPanel.basicFields.${item.key}`)}:</span>}
                                     {item.custom && shouldShowCustomFieldLabelPrefix(item) && <span className="shrink-0" style={{ color: "#fff" }}>{item.label}:</span>}
-                                    {customFieldHref ? <a href={customFieldHref} target="_blank" rel="noopener noreferrer" className="min-w-0 underline [overflow-wrap:anywhere]" suppressHydrationWarning style={{ color: "#fff" }}>{item.value}</a> : <span className="min-w-0 [overflow-wrap:anywhere]" suppressHydrationWarning style={{ color: "#fff" }}>{item.value}</span>}
+                                    {customFieldHref ? <a href={customFieldHref} target="_blank" rel="noopener noreferrer" className="min-w-0 underline [overflow-wrap:anywhere]" suppressHydrationWarning style={{ color: "#fff" }}>{item.value}</a> : <span className={cn("min-w-0 [overflow-wrap:anywhere]", item.key === "email" && basic.emailUnderline && "underline")} suppressHydrationWarning style={{ color: "#fff" }}>{item.value}</span>}
                                 </div>
                             )}
                         </motion.div>
@@ -113,4 +114,4 @@ const BaseInfo = ({ basic = {} as BasicInfo, globalSettings, template }: BaseInf
     );
 };
 
-export default BaseInfo;
+export default React.memo(BaseInfo);

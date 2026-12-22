@@ -1,4 +1,8 @@
+import { ORCA_REFERRAL_URL } from "./orcarouter";
+
 export const AI_PROVIDERS = [
+  "88api",
+  "orcarouter",
   "openai",
   "gemini",
   "deepseek",
@@ -13,6 +17,14 @@ export type AIProtocol =
   | "gemini"
   | "anthropic";
 
+/**
+ * Providers accepting more than a pasted API key carry the credential source
+ * on the model profile instead of inventing a second provider entry: the
+ * repository shares one credential per provider.
+ */
+export type AIAuthMethod = "api-key" | "oauth";
+export const AI_AUTH_METHODS = ["api-key", "oauth"] as const;
+
 export interface AIConnection {
   provider: AIProvider;
   protocol: AIProtocol;
@@ -25,6 +37,12 @@ export interface AIModelProfile extends AIConnection {
   id: string;
   name: string;
   supportsPdf: boolean;
+  /** Only meaningful for providers listed in AUTH_METHOD_PROVIDERS. */
+  authMethod?: AIAuthMethod;
+  /** Monotonic credential generation; protects reauthentication from stale failures. */
+  generation?: number;
+  /** Set when OrcaRouter refused this exact credential generation. */
+  needsReauth?: boolean;
 }
 
 export interface AISettingsData {
@@ -50,9 +68,20 @@ interface ProviderDefinition {
   defaultModel: string;
   pdfModel: string;
   keyUrl: string;
+  /** Providers offering a sign-in flow next to the pasted API key. */
+  authMethods?: readonly AIAuthMethod[];
 }
 
 export const AI_PROVIDER_DEFINITIONS: Record<AIProvider, ProviderDefinition> = {
+  "88api": {
+    name: "88API",
+    baseUrl: "https://api.88api.net/v1",
+    protocol: "chat-completions",
+    protocols: ["chat-completions"],
+    defaultModel: "",
+    pdfModel: "",
+    keyUrl: "https://88api.ai/sign-up?aff=kJBJ",
+  },
   openai: {
     name: "OpenAI",
     baseUrl: "https://api.openai.com/v1",
@@ -85,8 +114,8 @@ export const AI_PROVIDER_DEFINITIONS: Record<AIProvider, ProviderDefinition> = {
     baseUrl: "https://api.deepseek.com/v1",
     protocol: "chat-completions",
     protocols: ["chat-completions"],
-    defaultModel: "deepseek-v4-flash",
-    pdfModel: "deepseek-v4-flash-vision-exp",
+    defaultModel: "deepseek-flash",
+    pdfModel: "deepseek-flash",
     keyUrl: "https://platform.deepseek.com",
   },
   gemini: {
@@ -106,6 +135,16 @@ export const AI_PROVIDER_DEFINITIONS: Record<AIProvider, ProviderDefinition> = {
     defaultModel: "",
     pdfModel: "",
     keyUrl: "https://console.anthropic.com/settings/keys",
+  },
+  orcarouter: {
+    name: "OrcaRouter",
+    baseUrl: "https://api.orcarouter.ai/v1",
+    protocol: "chat-completions",
+    protocols: ["chat-completions"],
+    defaultModel: "",
+    pdfModel: "",
+    keyUrl: ORCA_REFERRAL_URL,
+    authMethods: ["api-key", "oauth"],
   },
 };
 
@@ -179,23 +218,17 @@ export const BUILTIN_AI_MODELS: Record<AIProvider, readonly BuiltinAIModel[]> =
     ],
     deepseek: [
       {
+        id: "deepseek-flash",
+        name: "DeepSeek V4.1 Flash",
+        descriptionKey: "modelDescriptions.writingAndParsing",
+        supportsPdf: true,
+        recommended: true,
+      },
+      {
         id: "deepseek-v4-pro",
         name: "DeepSeek V4 Pro",
         descriptionKey: "modelDescriptions.writingAndReasoning",
         supportsPdf: false,
-      },
-      {
-        id: "deepseek-v4-flash",
-        name: "DeepSeek V4 Flash",
-        descriptionKey: "modelDescriptions.fastText",
-        supportsPdf: false,
-        recommended: true,
-      },
-      {
-        id: "deepseek-v4-flash-vision-exp",
-        name: "DeepSeek V4 Vision",
-        descriptionKey: "modelDescriptions.experimentalVision",
-        supportsPdf: true,
       },
     ],
     gemini: [
@@ -240,6 +273,8 @@ export const BUILTIN_AI_MODELS: Record<AIProvider, readonly BuiltinAIModel[]> =
         supportsPdf: true,
       },
     ],
+    orcarouter: [],
+    "88api": [],
   };
 
 export const builtinModelId = (provider: AIProvider, model: string) =>
@@ -269,13 +304,22 @@ export function modelSupportsPdf(provider: AIProvider, model: string): boolean {
   if (!id) return false;
   const builtin = BUILTIN_AI_MODELS[provider].find((item) => item.id === id);
   if (builtin) return builtin.supportsPdf;
+  // DeepSeek routes these retired model names to the current multimodal Flash.
+  if (
+    provider === "deepseek" &&
+    ["deepseek-v4-flash", "deepseek-v4-flash-vision-exp"].includes(id)
+  ) {
+    return true;
+  }
+  // OrcaRouter capabilities come from its catalog metadata only.
+  if (provider === "orcarouter") return false;
   if (provider === "gemini") return !id.includes("embedding");
   if (provider === "anthropic") {
     return /claude-(?:3|4|sonnet-4|opus-4|haiku-4)/.test(id);
   }
   if (provider === "qwen")
     return /(?:qwen.*(?:vl|omni)|(?:vl|omni).*qwen)/.test(id);
-  if (provider === "openai") {
+  if (provider === "openai" || provider === "88api") {
     return /gpt-4o|gpt-4\.1|gpt-5|(?:^|[-_.])o[134](?:[-_.]|$)|vision|\bvl\b|multimodal/.test(
       id,
     );
@@ -287,7 +331,9 @@ export function modelSupportsPdf(provider: AIProvider, model: string): boolean {
 }
 
 export function canModelParsePdf(model: AIModelProfile): boolean {
-  return modelSupportsPdf(model.provider, model.model);
+  return model.provider === "orcarouter"
+    ? model.supportsPdf === true
+    : modelSupportsPdf(model.provider, model.model);
 }
 
 export function createModelProfile(
@@ -342,9 +388,8 @@ export function getTaskModel(
 ): AIModelProfile | null {
   const id = task === "text" ? state.textModelId : state.pdfModelId;
   const profile = state.models.find((item) => item.id === id);
-  return profile && (task !== "pdf" || canModelParsePdf(profile))
-    ? profile
-    : null;
+  if (!profile || profile.needsReauth) return null;
+  return task !== "pdf" || canModelParsePdf(profile) ? profile : null;
 }
 
 export function toAIConnection(profile: AIConnection): AIConnection {
@@ -361,3 +406,27 @@ export const modelDisplayName = (model: AIModelProfile) =>
   model.name.trim() ||
   model.model ||
   AI_PROVIDER_DEFINITIONS[model.provider].name;
+
+export const providerAuthMethods = (
+  provider: AIProvider,
+): readonly AIAuthMethod[] =>
+  AI_PROVIDER_DEFINITIONS[provider].authMethods ?? ["api-key"];
+
+export const supportsAuthMethod = (
+  provider: AIProvider,
+  method: AIAuthMethod,
+) => providerAuthMethods(provider).includes(method);
+
+/** Both OrcaRouter entries share one credential and one inference adapter. */
+export const profileAuthMethod = (
+  profile: Pick<AIModelProfile, "provider" | "authMethod">,
+): AIAuthMethod => {
+  const method = profile.authMethod ?? "api-key";
+  return supportsAuthMethod(profile.provider, method) ? method : "api-key";
+};
+
+/** Any separately displayed entry of the same provider owns the same credential. */
+export const sharesCredential = (
+  a: Pick<AIModelProfile, "provider">,
+  b: Pick<AIModelProfile, "provider">,
+) => a.provider === b.provider;

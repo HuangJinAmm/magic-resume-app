@@ -18,13 +18,11 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import ResumeTemplateComponent from "@/components/templates";
 import { DEFAULT_TEMPLATES } from "@/config";
 import { cn } from "@/lib/utils";
-import { normalizeFontFamily } from "@/utils/fonts";
+import { normalizeFontFamily, preloadFontFamily } from "@/utils/fonts";
 import { Edit2, Copy, Trash2 } from "lucide-react";
-
-// 模板 UI 按需加载，避免把全部模板组件打进列表页首屏 chunk。
-const ResumeTemplateComponent = React.lazy(() => import("@/components/templates"));
 
 interface ResumeCardItemProps {
     id: string;
@@ -37,7 +35,7 @@ interface ResumeCardItemProps {
     index: number;
 }
 
-export const ResumeCardItem = ({
+export const ResumeCardItem = React.memo(({
     id,
     resume,
     t,
@@ -50,6 +48,7 @@ export const ResumeCardItem = ({
     const containerRef = React.useRef<HTMLDivElement>(null);
     const [scale, setScale] = React.useState(0.24);
     const [showDeleteDialog, setShowDeleteDialog] = React.useState(false);
+    const [previewReady, setPreviewReady] = React.useState(false);
     
     const activeTemplate =
         DEFAULT_TEMPLATES.find((template) => template.id === resume.templateId) ??
@@ -69,14 +68,47 @@ export const ResumeCardItem = ({
         return () => observer.disconnect();
     }, []);
 
+    React.useEffect(() => {
+        const element = containerRef.current;
+        if (!element) return;
+        if (typeof IntersectionObserver === "undefined") {
+            setPreviewReady(true);
+            return;
+        }
+        // Mount the real preview when near the viewport and recycle it once
+        // scrolled far off-screen so DOM size stays bounded on large lists.
+        const observer = new IntersectionObserver((entries) => {
+            const entry = entries[0];
+            if (!entry) return;
+            setPreviewReady(entry.isIntersecting);
+        }, {
+            root: element.closest("[data-radix-scroll-area-viewport]"),
+            rootMargin: "300px 0px",
+        });
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, []);
+
+    const warmFont = () => {
+        void preloadFontFamily(resume.globalSettings?.fontFamily).catch(error => {
+            console.warn("Failed to preload resume font:", error);
+        });
+    };
+
+    const shouldAnimateEntry = index < 8;
+    const entryDelay = shouldAnimateEntry ? Math.min(index * 0.03, 0.21) : 0;
+
     return (
         <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            data-resume-id={id}
+            onPointerEnter={warmFont}
+            onFocusCapture={warmFont}
+            initial={shouldAnimateEntry ? { opacity: 0, y: 16 } : false}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
+            exit={{ opacity: 0, y: -16 }}
             transition={{
-                duration: 0.3,
-                delay: index * 0.1,
+                duration: 0.22,
+                delay: entryDelay,
             }}
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
@@ -108,9 +140,7 @@ export const ResumeCardItem = ({
                                     fontFamily: normalizeFontFamily(resume.globalSettings?.fontFamily),
                                 }}
                             >
-                                <React.Suspense fallback={null}>
-                                    <ResumeTemplateComponent data={resume as any} template={activeTemplate} />
-                                </React.Suspense>
+                                {previewReady && <ResumeTemplateComponent data={resume as any} template={activeTemplate} />}
                             </div>
                         </div>
                     </div>
@@ -172,32 +202,34 @@ export const ResumeCardItem = ({
                 </CardFooter>
             </Card>
 
-            <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
-                <AlertDialogContent onClick={(e) => e.stopPropagation()}>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>{t("dashboard.resumes.deleteConfirmTitle")}</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            {t("dashboard.resumes.deleteConfirmDescription")}
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel onClick={(e) => { e.stopPropagation(); setShowDeleteDialog(false); }}>
-                            {t("common.cancel")}
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            className="bg-red-600 hover:bg-red-700 text-white focus:ring-red-600 border-none"
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                deleteResume(resume);
-                                setShowDeleteDialog(false);
-                                toast.success(t("common.deleteSuccess"));
-                            }}
-                        >
-                            {t("common.confirm")}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+            {showDeleteDialog && (
+                <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+                    <AlertDialogContent onClick={(e) => e.stopPropagation()}>
+                        <AlertDialogHeader>
+                            <AlertDialogTitle>{t("dashboard.resumes.deleteConfirmTitle")}</AlertDialogTitle>
+                            <AlertDialogDescription>
+                                {t("dashboard.resumes.deleteConfirmDescription")}
+                            </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                            <AlertDialogCancel onClick={(e) => { e.stopPropagation(); setShowDeleteDialog(false); }}>
+                                {t("common.cancel")}
+                            </AlertDialogCancel>
+                            <AlertDialogAction
+                                className="bg-red-600 hover:bg-red-700 text-white focus:ring-red-600 border-none"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    deleteResume(resume);
+                                    setShowDeleteDialog(false);
+                                    toast.success(t("common.deleteSuccess"));
+                                }}
+                            >
+                                {t("common.confirm")}
+                            </AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
+            )}
         </motion.div>
     );
-};
+});

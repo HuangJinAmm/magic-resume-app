@@ -1,6 +1,7 @@
+import { getResumePhotoSrc } from "@/lib/resumePhoto";
 import React from "react";
 import { motion } from "framer-motion";
-import * as Icons from "lucide-react";
+import { getResumeIcon } from "../../shared/resumeIcons";
 import { cn, formatDateString } from "@/lib/utils";
 import { BasicInfo, getBorderRadiusValue, GlobalSettings } from "@/types/resume";
 import { ResumeTemplate } from "@/types/template";
@@ -22,7 +23,7 @@ const BaseInfo = ({ basic = {} as BasicInfo, globalSettings, template }: BaseInf
     const themeColor = globalSettings?.themeColor || "#E31C24";
 
     const getIcon = (iconName: string | undefined) => {
-        const IconComponent = Icons[iconName as keyof typeof Icons] as React.ElementType;
+        const IconComponent = getResumeIcon(iconName);
         return IconComponent ? <IconComponent className="h-3.5 w-3.5 shrink-0" style={{ color: themeColor }} /> : null;
     };
 
@@ -34,11 +35,11 @@ const BaseInfo = ({ basic = {} as BasicInfo, globalSettings, template }: BaseInf
         return basic.fieldOrder
             .filter((field) => field.visible !== false && field.key !== "name" && field.key !== "title")
             .map((field) => ({
-                key: field.key, value: field.key === "birthDate" && basic[field.key] ? formatDateString(basic[field.key] as string, locale) : (basic[field.key] as string),
+                key: field.key, value: field.key === "birthDate" && basic[field.key] ? formatDateString(basic[field.key] as string, locale, globalSettings?.dateFormat) : (basic[field.key] as string),
                 icon: basic.icons?.[field.key] || "User", label: field.label, visible: field.visible, custom: field.custom,
             }))
             .filter((item) => Boolean(item.value));
-    }, [basic]);
+    }, [basic, locale, globalSettings?.dateFormat]);
 
     const allFields = [
         ...getOrderedFields,
@@ -61,7 +62,7 @@ const BaseInfo = ({ basic = {} as BasicInfo, globalSettings, template }: BaseInf
                 }}
                 className="border-2 border-white shadow-md ring-2 ring-slate-100"
             >
-                <img src={basic.photo} alt={`${basic.name}'s photo`} className="w-full h-full object-cover" />
+                <img src={getResumePhotoSrc(basic.photo)} alt={`${basic.name}'s photo`} className="w-full h-full object-cover" />
             </div>
         </motion.div>
     );
@@ -173,7 +174,7 @@ const BaseInfo = ({ basic = {} as BasicInfo, globalSettings, template }: BaseInf
                                     ) : item.key === "email" ? (
                                         <a 
                                             href={`mailto:${item.value}`} 
-                                            className="font-medium text-slate-600 hover:text-slate-900 underline truncate break-all [overflow-wrap:anywhere]"
+                                            className={cn("font-medium text-slate-600 hover:text-slate-900 truncate break-all [overflow-wrap:anywhere]", basic.emailUnderline ? "underline" : "no-underline")}
                                         >
                                             {item.value}
                                         </a>
@@ -192,4 +193,4 @@ const BaseInfo = ({ basic = {} as BasicInfo, globalSettings, template }: BaseInf
     );
 };
 
-export default BaseInfo;
+export default React.memo(BaseInfo);

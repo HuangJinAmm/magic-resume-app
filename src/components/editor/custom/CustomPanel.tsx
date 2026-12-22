@@ -8,9 +8,11 @@ import { useResumeStore } from "@/store/useResumeStore";
 import { CustomItem as CustomItemType } from "@/types/resume";
 
 const CustomPanel = memo(({ sectionId }: { sectionId: string }) => {
-  const { addCustomItem, updateCustomData, activeResume } = useResumeStore();
-  const { customData } = activeResume || {};
-  const items = customData?.[sectionId] || [];
+  const addCustomItem = useResumeStore((state) => state.addCustomItem);
+  const updateCustomData = useResumeStore((state) => state.updateCustomData);
+  const items = useResumeStore(
+    (state) => state.activeResume?.customData?.[sectionId] || []
+  );
   const handleCreateItem = () => {
     addCustomItem(sectionId);
   };
@@ -35,7 +37,7 @@ const CustomPanel = memo(({ sectionId }: { sectionId: string }) => {
         ))}
 
         <Button onClick={handleCreateItem} className={cn("w-full")}>
-          <PlusCircle className="w-4 h-4 mr-2" />
+          <PlusCircle className="w-4 h-4 me-2" />
           添加
         </Button>
       </Reorder.Group>

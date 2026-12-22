@@ -13,8 +13,16 @@ import { toast } from "sonner";
 
 const CertificatesPanel = () => {
     const t = useTranslations("workbench.certificatesPanel");
-    const { activeResume, updateCertificatesBatch, addCertificate } = useResumeStore();
-    const { certificates = [], activeSection } = activeResume || {};
+    const certificates = useResumeStore(
+        (state) => state.activeResume?.certificates || []
+    );
+    const activeSection = useResumeStore(
+        (state) => state.activeResume?.activeSection
+    );
+    const updateCertificatesBatch = useResumeStore(
+        (state) => state.updateCertificatesBatch
+    );
+    const addCertificate = useResumeStore((state) => state.addCertificate);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     const handleCreateCertificate = (url: string) => {
@@ -108,7 +116,7 @@ const CertificatesPanel = () => {
                 ))}
 
                 <Button onClick={() => fileInputRef.current?.click()} className="w-full">
-                    <ImagePlus className="w-4 h-4 mr-2" />
+                    <ImagePlus className="w-4 h-4 me-2" />
                     {t("addButton")}
                 </Button>
             </Reorder.Group>

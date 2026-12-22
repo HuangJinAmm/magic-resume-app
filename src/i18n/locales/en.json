@@ -1,5 +1,8 @@
 {
   "common": {
+    "editorLoading": "Preparing the editor. The first visit may take a moment…",
+    "editorLoadFailed": "The editor could not load. Check your connection and try again.",
+    "reloadEditor": "Reload editor",
     "title": "Magic Resume",
     "subtitle": "AI Driven Resume Editor",
     "description": "Magic Resume is an open source resume editor, free, privacy-first. No registration required, all data stored locally, support data backup and export, ensuring your resume data is always available.",
@@ -71,9 +74,9 @@
     },
     "changelog": "Changelog",
     "cta": {
-      "title": "Start Your New Career Chapter",
-      "description": "Start using Magic Resume now to create an impressive resume",
-      "button": "Start Using for Free"
+      "title": "Take your next step with a great resume",
+      "description": "No sign-up required. Organize your experience and craft a clean, professional resume today.",
+      "button": "Get Started for Free"
     },
     "faq": {
       "title": "Frequently Asked Questions",
@@ -111,7 +114,9 @@
         "theme": "Change theme",
         "menu": "Open menu",
         "close": "Close menu",
-        "skip": "Skip to content"
+        "skip": "Skip to content",
+        "contact": "Contact Me",
+        "xiaohongshuAlt": "Xiaohongshu QR code card"
       },
       "hero": {
         "editorAlt": "Magic Resume workspace with content editing and a live resume preview",
@@ -120,8 +125,8 @@
         "local": "Stored on your device"
       },
       "templates": {
-        "title": "A style that feels like you.",
-        "description": "Quietly confident or a little more expressive. Pick a starting point and make it your own.",
+        "title": "Different styles, equally professional",
+        "description": "Clean and composed, or bold and expressive. Choose a layout that fits and shape your career story with care.",
         "browse": "Browse Templates",
         "all": "View All Templates",
         "choose": "Choose a resume template",
@@ -131,10 +136,10 @@
         "swiss": "Swiss",
         "preview": "Preview {name} template",
         "alt": "Example resume in the {name} template",
-        "previewDescription": "This is sample content. Open the template library to choose a template and start editing."
+        "previewDescription": "Sample preview shown above. Open the template library to pick a layout and start editing."
       },
       "footer": {
-        "note": "Free and open source. For your next step.",
+        "note": "Free and open source. Built for every step of your career.",
         "source": "View Source"
       },
       "illustrations": {
@@ -184,8 +189,38 @@
       "untitled": "Untitled Resume",
       "importSuccess": "Configuration imported successfully",
       "importError": "Import failed, please check the file format",
+      "reload": {
+        "action": "Reload Directory",
+        "confirmTitle": "Reload the entire backup directory?",
+        "confirmDescription": "This will scan all JSON files in the backup directory, add new resumes, overwrite matching resumes with disk files, and clear their undo history.",
+        "unsavedConfirmTitle": "Reload backup directory and discard unsaved edits?",
+        "unsavedConfirmDescription": "Some browser edits have not been written to disk yet. Continuing will overwrite matching resumes with their local JSON files, discard those unsaved edits, and clear undo history.",
+        "confirm": "Reload Directory",
+        "result": "Reload complete: {added} added, {updated} updated, {skipped} skipped, {failed} failed"
+      },
       "importDialog": {
+        "description": "Choose an import method. Review AI-extracted content before creating a resume.",
+        "markdownTitle": "Import Markdown",
+        "markdownDescription": "Upload a .md file or paste Markdown for AI to organize into a resume.",
+        "markdownInstructions": "Upload or paste the full document. AI maps its content to resume fields for your review before creating a new resume.",
+        "markdownUpload": "Choose Markdown file",
+        "markdownTextLabel": "Markdown document",
+        "markdownPlaceholder": "# Name\n\n## Experience\nCompany, role, dates and achievements…\n\nOr paste your existing Markdown resume here.",
+        "markdownLimit": "UTF-8 .md / .markdown files, up to 128 KB and 30,000 characters.",
+        "markdownImageNote": "Text only. Images in the document are not downloaded or recognized.",
+        "markdownParsing": "AI is reading your resume. You can review the result when it is ready…",
+        "markdownParse": "Import",
+        "cancelParsing": "Cancel parsing",
+        "markdownDefaultTitle": "Resume imported from Markdown",
+        "markdownSuccess": "Markdown resume imported successfully",
+        "markdownPreviewDescription": "Review all extracted content below. Confirm to create a new resume using the default template. Images and original Markdown formatting are not retained.",
+        "backToMarkdown": "Back to document",
+        "skills": "Skills",
+        "selfEvaluation": "Self evaluation",
+        "additionalInformation": "Additional information",
+        "importFailed": "Resume extraction failed. Check the document and model settings and try again.",
         "title": "Import Resume",
+        "aiSectionTitle": "AI Extraction",
         "jsonTitle": "Import JSON",
         "jsonDescription": "Import an exported resume config file (.json)",
         "pdfTitle": "Import PDF",
@@ -195,6 +230,7 @@
         "pdfError": "PDF import failed. Check the file and PDF model settings.",
         "configRequired": "Add a PDF-capable model in AI settings and assign it to PDF import.",
         "modelLabel": "Import model: {model}",
+        "modelNotConfigured": "No model assigned",
         "configure": "Configure model",
         "previewTitle": "Review extracted resume",
         "previewDescription": "Content will use the default template. Review and edit all details in the editor after creation. Original layout and photos are not retained.",
@@ -206,9 +242,12 @@
         "publications": "Publications",
         "missingName": "No name was recognized. Review the resume after creation.",
         "errors": {
-          "configRequired": "Enter the PDF model API key, model ID and Base URL.",
+          "markdownTooLarge": "Markdown exceeds 128 KB or 30,000 characters. Shorten it and try again.",
+          "invalidMarkdown": "Unable to read Markdown. Choose a UTF-8 .md / .markdown text file.",
+          "emptyMarkdown": "Upload a file or paste your Markdown document first.",
+          "configRequired": "Configure and select an AI model for import first.",
           "invalidRequest": "Invalid import request. Refresh and try again.",
-          "invalidProvider": "Provider and API protocol do not match. Check PDF settings.",
+          "invalidProvider": "The provider and API protocol do not match. Check the model settings.",
           "invalidEndpoint": "Base URL must be an HTTP(S) URL without query parameters or credentials.",
           "invalidImages": "Invalid page images. Select the PDF again.",
           "tooManyPages": "PDF exceeds 10 pages. Split it before importing. No pages were imported.",
@@ -221,10 +260,10 @@
           "modelOrEndpointError": "The model or endpoint rejected this request. Check model ID, Base URL, protocol and image input support.",
           "upstreamError": "The model service is unavailable. Try again later.",
           "networkError": "Unable to connect to the model service. Check server network, proxy and Base URL.",
-          "timeout": "Recognition timed out. Reduce the page count or use a faster vision model.",
+          "timeout": "Extraction timed out. Shorten the document or use a faster model.",
           "invalidOutput": "The model returned an invalid resume structure. Retry or use another model.",
-          "emptyOutput": "No valid resume content was recognized. Check the PDF or change vision models.",
-          "truncatedOutput": "Model output was truncated. Reduce the page count and retry. No resume was created.",
+          "emptyOutput": "No usable resume content was extracted. Check the document or use another model.",
+          "truncatedOutput": "The model output was incomplete. Shorten the document and retry; no resume was created.",
           "refused": "The model declined this content. Check the file or use another model.",
           "visionTestFailed": "The test image was not read correctly. Verify image input support for this model and endpoint."
         }
@@ -273,6 +312,16 @@
         "light": "Light",
         "dark": "Dark",
         "system": "System"
+      },
+      "language": {
+        "title": "Language",
+        "description": "Choose your preferred display language.",
+        "zh": "简体中文",
+        "zhDesc": "Chinese (Simplified)",
+        "en": "English",
+        "enDesc": "English (US)",
+        "ar": "Arabic",
+        "arDesc": "Arabic (Modern Standard)"
       },
       "syncDirectory": {
         "title": "Local Backup Directory",
@@ -345,8 +394,8 @@
           },
           "eyebrow": "WORKSPACE / PREFERENCES",
           "title": "AI models",
-          "description": "Manage models in one place. Choose the right one for resume writing and PDF recognition.",
-          "catalogDescription": "Configure one API key per provider, use built-in models or fetch more from the provider, then assign them to writing and PDF parsing.",
+          "description": "Manage models in one place. Choose the right one for resume writing, Markdown import, and PDF recognition.",
+          "catalogDescription": "Configure one API key per provider, use built-in models or fetch more from the provider, then assign them to writing (polish, grammar & Markdown import) and PDF parsing.",
           "addModel": "Add model",
           "add": "Add",
           "library": "My models",
@@ -374,9 +423,9 @@
           "textChange": "Choose the writing model",
           "pdfChange": "Choose the PDF model",
           "textTitle": "Writing assistant",
-          "textDescription": "Polish · Grammar check",
+          "textDescription": "Polish · Grammar check · Markdown import",
           "pdfTitle": "PDF parsing",
-          "pdfDescription": "Read pages · Extract content",
+          "pdfDescription": "PDF import · Read pages & extract content",
           "unassigned": "Choose a model",
           "noModels": "Add a model first",
           "noPdfModels": "No PDF-capable models",
@@ -419,6 +468,24 @@
           "detecting": "Testing connection…",
           "connectionSuccess": "Connection successful",
           "connectionFailed": "Connection failed. Check the settings.",
+          "connectionErrors": {
+            "configRequired": "Enter an API key, model ID, and base URL.",
+            "invalidRequest": "Invalid connection test request. Refresh and try again.",
+            "invalidProvider": "The provider and protocol do not match. Check the model settings.",
+            "invalidEndpoint": "Base URL must be a valid HTTP(S) address without query parameters or credentials.",
+            "requestTooLarge": "The connection settings exceed the request size limit.",
+            "authenticationFailed": "API key authentication failed. Check the key and endpoint.",
+            "modelAccessDenied": "This API key does not have access to the model.",
+            "rateLimited": "Provider rate or quota limit reached. Check your quota and try again later.",
+            "modelOrEndpointError": "The model or endpoint does not support this request. Check the model ID, base URL, and protocol.",
+            "upstreamError": "The model service is temporarily unavailable. Try again later.",
+            "networkError": "Cannot connect to the model service. Check the server network, proxy, and base URL.",
+            "timeout": "Connection test timed out. Try again later or check the model service.",
+            "invalidOutput": "The model did not return the expected test reply. Check the model and endpoint settings.",
+            "emptyOutput": "The model returned an empty reply. Check the model and endpoint settings.",
+            "truncatedOutput": "The model test reply was incomplete. Try again.",
+            "refused": "The model refused the connection test request. Check the model settings."
+          },
           "autoSaved": "Changes saved automatically",
           "testHint": "Tests use sample content and a small amount of API quota. Testing does not save changes.",
           "pdfTestSuccess": "Image recognition and JSON response verified.",
@@ -435,13 +502,19 @@
           "saveAndContinue": "Save and switch",
           "deleteTitle": "Delete “{name}”?",
           "deleteDescription": "This removes the local model configuration. Features using it will need another model. Existing resumes are unaffected.",
+          "api88": {
+            "thanks": "Thanks to 88API Token Aggregator for sponsoring this project!",
+            "description": "Operated by a Hong Kong company, 88API gives developers, creators and AI app users access to text, image, audio and video models through one API. It supports coding, translation, content creation, voiceovers, and image and video generation. You can add and switch models in AI Providers. 88API accepts major international payment methods, issues invoices and offers enterprise-grade reliability."
+          },
           "providers": {
+            "88api": "88API Token Aggregator",
             "openai": "OpenAI / compatible",
             "qwen": "Qwen",
             "doubao": "Doubao",
             "deepseek": "DeepSeek",
             "gemini": "Gemini",
-            "anthropic": "Claude"
+            "anthropic": "Claude",
+            "orcarouter": "OrcaRouter"
           },
           "protocols": {
             "chat-completions": "Chat Completions",
@@ -450,6 +523,8 @@
             "anthropic": "Anthropic Messages"
           },
           "fetchModels": {
+            "loading": "Fetching models…",
+            "retry": "Retry fetching models",
             "button": "Fetch model list",
             "noKey": "Enter the API key first",
             "success": "Model list fetched",
@@ -474,6 +549,65 @@
               "timeout": "Fetching the model list timed out. Try again later.",
               "invalidRequest": "Invalid request. Try again."
             }
+          },
+          "orca": {
+            "authorize": "Authorize",
+            "reauthorize": "Reauthorize",
+            "authorized": "Authorized",
+            "authorizationHint": "Authorize to fill in your key automatically, or enter it manually.",
+            "catalogConnectHint": "Authorize or enter an API key to fetch available models.",
+            "noCredential": "Sign in to OrcaRouter or enter an API key first",
+            "or": "or",
+            "apiKeyTitle": "OrcaRouter - API",
+            "apiKeyHint": "Paste an existing OrcaRouter API key. It is stored only in this browser.",
+            "apiKeyLabel": "OrcaRouter API key",
+            "signInTitle": "OrcaRouter - Auth",
+            "signInHint": "Sign in and authorize on OrcaRouter, then return here automatically.",
+            "emailLabel": "Email (optional)",
+            "emailPlaceholder": "you@example.com",
+            "connectAction": "Connect with OrcaRouter",
+            "connected": "Connected to OrcaRouter",
+            "clearKey": "Clear key",
+            "hideKey": "Hide API key",
+            "showKey": "Show API key",
+            "manageKeys": "Manage authorized apps",
+            "saveHint": "Settings stay in this browser. Fetch the model list after connecting.",
+            "needsReauth": "OrcaRouter rejected this key. Sign in again or paste a new key.",
+            "reauth": "Sign in again",
+            "reauthRequired": "Sign-in required",
+            "modelSelectorTitle": "Model",
+            "modelPlaceholder": "Choose a model",
+            "modelSearch": "Search models",
+            "modelEmpty": "No compatible models",
+            "catalogLive": "Live catalog",
+            "catalogCount": "{count} compatible models",
+            "catalogRefresh": "Refresh",
+            "capabilityImage": "image input",
+            "errors": {
+              "missingKey": "Enter an OrcaRouter API key.",
+              "invalidKey": "That API key is not usable. Check for line breaks or extra spaces.",
+              "signInDenied": "The authorization request was denied.",
+              "signInStateMismatch": "The returned state did not match this sign-in attempt.",
+              "signInExpired": "This authorization has expired or was already used. Return to settings to sign in again.",
+              "signInScope": "OrcaRouter granted a different scope than requested.",
+              "signInRateLimited": "Too many sign-ins. Reuse the saved key or try again later.",
+              "signInTimeout": "The sign-in timed out. Start again.",
+              "signInCancelled": "Sign-in cancelled.",
+              "signInNetwork": "Could not reach OrcaRouter. Check the network and try again.",
+              "signInUnavailable": "OrcaRouter sign-in is unavailable. Please try again later."
+            },
+            "catalogStatus": {
+              "idle": "Not fetched",
+              "ready": "Live catalog",
+              "error": "Fetch failed"
+            },
+            "catalogIdle": "Fetch models to choose your text assistant. Models with image support can also be assigned to PDF parsing above.",
+            "catalogFailed": "Could not fetch models. Check your credentials and retry. Your saved model settings are unchanged.",
+            "redirecting": "Opening OrcaRouter…",
+            "callbackTitle": "Connecting to OrcaRouter",
+            "callbackProgress": "Verifying your authorization. Please wait.",
+            "callbackFailed": "Sign-in could not be completed",
+            "returnToSettings": "Return to AI settings"
           }
         }
       }
@@ -525,10 +659,11 @@
     "modal": {
       "title": "Export Resume",
       "subtitle": "Select the format you want to export your resume",
-      "pdfDesc": "High-precision rendering with 100% format accuracy. Recommended for job applications.",
+      "recommended": "Recommended",
+      "pdfDesc": "High-precision rendering with 100% format accuracy, ideal for applications. Due to limited free server resources, it may be slow or fail at peak times—try off-peak or use Browser Print.",
       "longPagePdfDesc": "Renders the entire resume as an image in a custom-height, single-page PDF. Best for online preview and sharing; not recommended for printing, text selection, or ATS parsing.",
       "longPageImageDesc": "Exports the entire resume as a single tall PNG. Best for mobile preview, portfolios, and image uploads; not recommended for formal applications or printing.",
-      "printDesc": "Save via system print dialog. Use as a fallback or for custom margins.",
+      "printDesc": "Use when the primary PDF export is unavailable; save as PDF via your browser's print dialog.",
       "jsonDesc": "Export your resume data as JSON to backup or transfer between devices.",
       "markdownDesc": "Convert to plain Markdown text for easy sharing with AI models.",
       "privacyNotice": "Magic Resume promise never to collect, upload, or store any of your resume data. Your privacy is fully protected."
@@ -578,6 +713,7 @@
       "collapse": "Collapse Preview Panel"
     },
     "github": "GitHub",
+    "contact": "Contact Me",
     "backToDashboard": "Back to Dashboard",
     "copyResume": {
       "tooltip": "Copy Resume",
@@ -596,6 +732,22 @@
       "enabled": "One page mode enabled",
       "disabled": "One page mode disabled",
       "cannotFit": "Scaled to 90%, but the content still exceeds one page. The PDF will keep multiple pages. Shorten the content or adjust font size, spacing and margins."
+    },
+    "reload": {
+      "action": "Reload",
+      "tooltip": "Reload the current resume from its local JSON file",
+      "changed": "The disk file has been modified",
+      "success": "Current resume reloaded from disk",
+      "unchanged": "The file content has not changed",
+      "not-configured": "No backup directory is configured, or read permission is unavailable",
+      "not-found": "The JSON file for the current resume was not found",
+      "invalid": "The file is invalid or its ID does not match the current resume",
+      "error": "Failed to read the file. Check directory permissions.",
+      "confirmTitle": "Reload current resume from disk?",
+      "confirmDescription": "This will replace the current resume with its local JSON file in the backup directory and clear your undo history. Continue?",
+      "unsavedConfirmTitle": "Replace unsaved changes with disk file?",
+      "unsavedConfirmDescription": "Some edits in this tab have not been written to disk yet. Continuing will overwrite the current resume with the local JSON file, discard those unsaved changes, and clear undo history.",
+      "confirm": "Reload from File"
     },
     "backup": {
       "configured": "Backed up",
@@ -671,10 +823,15 @@
         },
         "flexibleHeaderLayout": {
           "title": "Long Title"
+        },
+        "dateFormat": {
+          "title": "Date Format",
+          "shortMonth": "Jun 2024 (MMM YYYY)"
         }
       }
     },
     "basicPanel": {
+      "emailUnderline": "Show underline",
       "title": "Profile",
       "avatar": "Avatar",
       "basicField": "Basic",
@@ -856,14 +1013,25 @@
       "expand": "Expand paper",
       "collapse": "Collapse paper",
       "reorder": "Drag to reorder",
-      "moveUp": "Move up",
-      "moveDown": "Move down",
       "authorsHint": "List authors in order, separated by semicolons, commas or newlines. Add * after equal contributors.",
       "selectSelf": "Select self",
       "selectSelfHint": "Click your name below to bold it on your resume",
       "clearHighlight": "Clear highlight",
       "selfBadge": "You",
       "invalidLink": "Enter a valid web address or DOI, such as https://arxiv.org/abs/… or 10.1234/…",
+      "layout": {
+        "title": "Layout style",
+        "stacked": {
+          "label": "Stacked",
+          "hint": "Multi-line blocks for CS & engineering"
+        },
+        "compact": {
+          "label": "Citation",
+          "hint": "Numbered compact format for academic CVs"
+        },
+        "groupByStatus": "Group by status",
+        "groupByStatusHint": "Separate published work from preprints / under review"
+      },
       "labels": {
         "title": "Paper title",
         "authors": "Authors",
@@ -878,9 +1046,9 @@
         "title": "e.g. Multimodal Representation Learning in Low-Resource Settings",
         "authors": "e.g. Alex Lin*; Jamie Wang*; Ming Chen",
         "highlightedAuthor": "e.g. Alex Lin",
-        "venue": "e.g. NeurIPS 2025 / IEEE TPAMI",
+        "venue": "e.g. NeurIPS 2025 / J Hepatol. 2026;84(3):512-526",
         "link": "https://… or 10.xxxx/…",
-        "description": "e.g. * Equal contribution. Designed the model and led experimental evaluation."
+        "description": "e.g. [IF: 26.8] or (Under review at Cancer Cell) — short notes appear inline in Citation layout"
       },
       "statuses": {
         "none": "Not shown",
@@ -897,6 +1065,60 @@
       "width": "Width (%)",
       "delete": "Delete",
       "empty": "No images yet. Please upload or paste images."
+    },
+    "logoUploader": {
+      "label": "Logo",
+      "uploadFile": "Upload image",
+      "applyUrl": "Use image URL",
+      "loading": "Loading image…",
+      "hide": "Hide logo",
+      "show": "Show logo",
+      "remove": "Remove logo",
+      "drawerTitle": "Logo Settings",
+      "dragHint": "Drag and drop image here to upload",
+      "sizeLimit": "Image size should not exceed 2MB",
+      "uploadTitle": "Image URL",
+      "urlPlaceholder": "Enter image URL",
+      "invalidUrl": "Invalid or inaccessible image URL",
+      "typeLimit": "Only image files are supported",
+      "uploadError": "Image upload failed",
+      "close": "Close",
+      "config": {
+        "size": "Size",
+        "widthPlaceholder": "Width",
+        "heightPlaceholder": "Height",
+        "aspectRatio": "Aspect Ratio",
+        "ratios": {
+          "custom": "Custom"
+        },
+        "borderRadius": "Border Radius",
+        "borderRadiusOptions": {
+          "none": "None",
+          "medium": "Medium",
+          "full": "Full",
+          "custom": "Custom",
+          "customPlaceholder": "Enter border radius"
+        }
+      },
+      "schoolSearch": {
+        "open": "Find a school logo",
+        "title": "Search schools",
+        "placeholder": "School name in Chinese or English",
+        "hint": "Logos from University Logos. Select a logo to use it, or upload your own.",
+        "results": "School logo results",
+        "select": "Use logo for {name}",
+        "source": "Source",
+        "sourceFor": "View logo source for {name}",
+        "empty": "No matching school. Try the full name or upload a logo.",
+        "loading": "Searching schools…",
+        "enterName": "Enter at least 2 characters to search.",
+        "error": "School search is unavailable. Retry or upload a logo.",
+        "retry": "Retry search",
+        "pagination": "School search pages",
+        "previous": "Previous",
+        "next": "Next",
+        "page": "Page {page}"
+      }
     }
   },
   "field": {
@@ -926,6 +1148,9 @@
     "alignJustify": "Justify",
     "bulletList": "Bullet List",
     "orderedList": "Ordered List",
+    "listNumbering": "Ordered list numbering options",
+    "continueNumbering": "Continue previous numbering",
+    "restartNumbering": "Restart at 1",
     "undo": "Undo",
     "redo": "Redo",
     "aiPolish": "AI Polish",

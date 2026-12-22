@@ -13,6 +13,7 @@ import { useState, useCallback } from "react";
 import Field from "../Field";
 import ThemeModal from "@/components/shared/ThemeModal";
 import { useTranslations } from "@/i18n/compat/client";
+import LogoSelector from "@/components/shared/LogoSelector";
 
 interface EducationEditorProps {
   education: Education;
@@ -48,6 +49,27 @@ const EducationEditor: React.FC<EducationEditorProps> = ({
             value={education.major}
             onChange={(value) => handleChange("major", value)}
             placeholder={t("placeholders.major")}
+          />
+        </div>
+
+        <div className="bg-card rounded-xl p-3 border border-border">
+          <LogoSelector
+            schoolName={education.school}
+            logo={education.logo}
+            config={education.logoConfig}
+            onLogoChange={(logo, config) => {
+              onSave({
+                ...education,
+                logo: logo || "",
+                logoConfig: config,
+              });
+            }}
+            onConfigChange={(config) => {
+              onSave({
+                ...education,
+                logoConfig: config,
+              });
+            }}
           />
         </div>
 
@@ -87,7 +109,7 @@ const EducationEditor: React.FC<EducationEditorProps> = ({
 
         <Field
           label={t("labels.description")}
-          value={education.description}
+          value={education.description || ""}
           onChange={(value) => handleChange("description", value)}
           type="editor"
           placeholder={t("placeholders.description")}
@@ -98,7 +120,8 @@ const EducationEditor: React.FC<EducationEditorProps> = ({
 };
 
 const EducationItem = ({ education }: { education: Education }) => {
-  const { updateEducation, deleteEducation } = useResumeStore();
+  const updateEducation = useResumeStore((state) => state.updateEducation);
+  const deleteEducation = useResumeStore((state) => state.deleteEducation);
   const dragControls = useDragControls();
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [isUpdating, setIsUpdating] = useState(false);
@@ -140,7 +163,7 @@ const EducationItem = ({ education }: { education: Education }) => {
           dragControls.start(event);
         }}
         className={cn(
-          "w-12 flex items-center justify-center border-r shrink-0 touch-none",
+          "w-12 flex items-center justify-center border-e shrink-0 touch-none",
           "dark:border-border",
           "border-border",
           expandedId === education.id
@@ -200,7 +223,7 @@ const EducationItem = ({ education }: { education: Education }) => {
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-2 ml-4 shrink-0">
+          <div className="flex items-center gap-2 ms-4 shrink-0">
             <Button
               variant="ghost"
               size="sm"

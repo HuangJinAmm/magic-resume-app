@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import { motion } from "framer-motion";
 import { Layout, Type, SpaceIcon, Palette, Zap } from "lucide-react";
 import debounce from "lodash/debounce";
-import { useTranslations } from "@/i18n/compat/client";
+import { useLocale, useTranslations } from "@/i18n/compat/client";
 import {
   Select,
   SelectContent,
@@ -17,9 +17,10 @@ import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import LayoutSetting from "./layout/LayoutSetting";
+import { useShallow } from "zustand/react/shallow";
 import { useResumeStore } from "@/store/useResumeStore";
-import { cn } from "@/lib/utils";
-import { THEME_COLORS, MenuSection } from "@/types/resume";
+import { cn, normalizeDateFormat } from "@/lib/utils";
+import { THEME_COLORS, MenuSection, ResumeDateFormat } from "@/types/resume";
 import { ColorPicker } from "@/components/ui/color-picker";
 import {
   Popover,
@@ -64,7 +65,7 @@ function SettingCard({
             {title}
           </span>
         </CardTitle>
-        {action && <div className="ml-auto">{action}</div>}
+        {action && <div className="ms-auto">{action}</div>}
       </CardHeader>
       <CardContent className="p-4">{children}</CardContent>
     </Card>
@@ -77,7 +78,11 @@ export function SidePanel({
   onSectionCreated?: () => void;
 } = {}) {
   const {
-    activeResume,
+    menuSections = [],
+    globalSettings = {},
+    activeSection,
+    customData = {},
+    templateId,
     setActiveSection,
     toggleSectionVisibility,
     updateGlobalSettings,
@@ -86,19 +91,38 @@ export function SidePanel({
     reorderSections,
     createCustomSection,
     removeCustomData,
-  } = useResumeStore();
-  const {
-    menuSections = [],
-    globalSettings = {},
-    activeSection,
-    customData = {},
-  } = activeResume || {};
+  } = useResumeStore(
+    useShallow((state) => ({
+      menuSections: state.activeResume?.menuSections,
+      globalSettings: state.activeResume?.globalSettings,
+      activeSection: state.activeResume?.activeSection,
+      customData: state.activeResume?.customData,
+      templateId: state.activeResume?.templateId,
+      setActiveSection: state.setActiveSection,
+      toggleSectionVisibility: state.toggleSectionVisibility,
+      updateGlobalSettings: state.updateGlobalSettings,
+      updateMenuSections: state.updateMenuSections,
+      setThemeColor: state.setThemeColor,
+      reorderSections: state.reorderSections,
+      createCustomSection: state.createCustomSection,
+      removeCustomData: state.removeCustomData,
+    }))
+  );
 
   const { themeColor = THEME_COLORS[0] } = globalSettings;
   const t = useTranslations("workbench.sidePanel");
+  const locale = useLocale();
+
+  const dateFormatOptions: { value: ResumeDateFormat; label: string }[] = [
+    { value: "YYYY/MM", label: "2024/06 (YYYY/MM)" },
+    { value: "YYYY.MM", label: "2024.06 (YYYY.MM)" },
+    { value: "YYYY-MM", label: "2024-06 (YYYY-MM)" },
+    { value: "MM/YYYY", label: "06/2024 (MM/YYYY)" },
+    { value: "short-month", label: t("mode.dateFormat.shortMonth") },
+  ];
 
   const currentTemplate = DEFAULT_TEMPLATES.find(
-    (t) => t.id === activeResume?.templateId
+    (t) => t.id === templateId
   ) ?? DEFAULT_TEMPLATES[0];
 
   const availableModules = useMemo(() => {
@@ -213,7 +237,7 @@ export function SidePanel({
                         setActiveSection(section.id);
                         onSectionCreated?.();
                       }}
-                      className="flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-accent transition-colors text-left"
+                      className="flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-accent transition-colors text-start"
                     >
                       <span className="text-lg"><SectionIcon icon={section.icon} /></span>
                       <span>{t(`layout.standardSections.${section.titleKey}`)}</span>
@@ -228,7 +252,7 @@ export function SidePanel({
                   {/* Add Custom Section */}
                   <button
                     onClick={handleCreateSection}
-                    className="flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-accent transition-colors text-left text-muted-foreground italic"
+                    className="flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-accent transition-colors text-start text-muted-foreground italic"
                   >
                     <Plus className="w-4 h-4" />
                     {t("layout.addCustomSectionOption")}
@@ -261,7 +285,7 @@ export function SidePanel({
 
               {!THEME_COLORS.includes(themeColor) && (
                 <div
-                  className="w-2.5 h-2.5 rounded-full ml-0.5 border border-primary/20 shadow-sm"
+                  className="w-2.5 h-2.5 rounded-full ms-0.5 border border-primary/20 shadow-sm"
                   style={{ backgroundColor: themeColor }}
                 />
               )}
@@ -497,7 +521,7 @@ export function SidePanel({
                       }}
                       className="h-full w-12 border-0 text-center focus-visible:ring-0 focus-visible:ring-offset-0 no-spinner"
                     />
-                    <div className="flex flex-col border-l border-input">
+                    <div className="flex flex-col border-s border-input">
                       <button
                         type="button"
                         className="flex h-4 w-8 items-center justify-center border-b border-input bg-transparent text-muted-foreground hover:bg-accent"
@@ -554,7 +578,7 @@ export function SidePanel({
                       </button>
                     </div>
                   </div>
-                  <span className="ml-1 text-sm text-muted-foreground">
+                  <span className="ms-1 text-sm text-muted-foreground">
                     px
                   </span>
                 </div>
@@ -592,7 +616,7 @@ export function SidePanel({
                       }}
                       className="h-full w-12 border-0 text-center focus-visible:ring-0 focus-visible:ring-offset-0 no-spinner"
                     />
-                    <div className="flex flex-col border-l border-input">
+                    <div className="flex flex-col border-s border-input">
                       <button
                         type="button"
                         className="flex h-4 w-8 items-center justify-center border-b border-input bg-transparent text-muted-foreground hover:bg-accent"
@@ -651,7 +675,7 @@ export function SidePanel({
                       </button>
                     </div>
                   </div>
-                  <span className="ml-1 text-sm text-muted-foreground">
+                  <span className="ms-1 text-sm text-muted-foreground">
                     px
                   </span>
                 </div>
@@ -689,7 +713,7 @@ export function SidePanel({
                       }}
                       className="h-full w-12 border-0 text-center focus-visible:ring-0 focus-visible:ring-offset-0 no-spinner"
                     />
-                    <div className="flex flex-col border-l border-input">
+                    <div className="flex flex-col border-s border-input">
                       <button
                         type="button"
                         className="flex h-4 w-8 items-center justify-center border-b border-input bg-transparent text-muted-foreground hover:bg-accent"
@@ -748,7 +772,7 @@ export function SidePanel({
                       </button>
                     </div>
                   </div>
-                  <span className="ml-1 text-sm text-muted-foreground">
+                  <span className="ms-1 text-sm text-muted-foreground">
                     px
                   </span>
                 </div>
@@ -806,6 +830,46 @@ export function SidePanel({
                   }
                 />
               </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label className="text-muted-foreground">
+                {t("mode.dateFormat.title")}
+              </Label>
+              <Select
+                value={
+                  normalizeDateFormat(globalSettings?.dateFormat) ??
+                  ((locale === "en" || locale === "ar") ? "MM/YYYY" : "YYYY/MM")
+                }
+                onValueChange={(value) =>
+                  updateGlobalSettings({
+                    dateFormat: value as ResumeDateFormat,
+                  })
+                }
+              >
+                <motion.div
+                  whileHover={{ scale: 1.01 }}
+                  whileTap={{ scale: 0.99 }}
+                >
+                  <SelectTrigger
+                    aria-label={t("mode.dateFormat.title")}
+                    className="border border-input bg-background transition-colors"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                </motion.div>
+                <SelectContent className="bg-popover border-border">
+                  {dateFormatOptions.map((option) => (
+                    <SelectItem
+                      key={option.value}
+                      value={option.value}
+                      className="cursor-pointer transition-colors hover:bg-accent focus:bg-accent"
+                    >
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
         </SettingCard>

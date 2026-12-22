@@ -1,7 +1,8 @@
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
-import type { StateStorage } from "zustand/middleware";
-import { getSavedSyncDirectory } from "@/utils/syncDirectory";
+import { persist } from "zustand/middleware";
+import { createResumePersistence } from "./resumePersistence";
+import { getFileHandle, verifyPermission } from "@/utils/fileSystem";
+import { noteResumeFileVersion } from "@/utils/resumeFileSync";
 import {
   BasicInfo,
   Education,
@@ -21,6 +22,7 @@ import {
   blankResumeStateEn,
 } from "@/config/initialResumeData";
 import { generateUUID } from "@/utils/uuid";
+import { removeDefaultResumeLogos } from "@/utils/logo";
 import {
   HISTORY_LIMIT,
   type UpdateResumeOptions,
@@ -33,8 +35,9 @@ import {
 } from "./resumeHistory";
 
 interface PendingSync {
-  timer: ReturnType<typeof setTimeout>;
+  timer?: ReturnType<typeof setTimeout>;
   prevResume?: ResumeData;
+  revision: number;
 }
 
 interface ResumeStore {
@@ -55,7 +58,8 @@ interface ResumeStore {
   setActiveResume: (resumeId: string) => void;
   updateResumeFromFile: (
     resume: ResumeData,
-    sourceModifiedAt?: number
+    sourceModifiedAt?: number,
+    options?: { force?: boolean }
   ) => boolean;
   undo: () => void;
   redo: () => void;
@@ -125,17 +129,25 @@ const warnPersistFailure = (name: string, error: unknown) => {
   );
 };
 
-const createSafeLocalStorage = (): StateStorage => ({
-  getItem: (name) => localStorage.getItem(name),
-  setItem: (name, value) => {
-    try {
-      localStorage.setItem(name, value);
-    } catch (error) {
-      warnPersistFailure(name, error);
-    }
-  },
-  removeItem: (name) => localStorage.removeItem(name),
+const resumePersistence = createResumePersistence<ResumeData>({
+  getStorage: () => typeof window === "undefined" ? undefined : window.localStorage,
+  onError: warnPersistFailure,
 });
+
+export const flushResumePersistence = resumePersistence.flush;
+
+if (typeof window !== "undefined") {
+  const flushWhenHidden = () => {
+    if (document.visibilityState === "hidden") flushResumePersistence();
+  };
+  window.addEventListener("pagehide", flushResumePersistence);
+  document.addEventListener("visibilitychange", flushWhenHidden);
+  import.meta.hot?.dispose(() => {
+    flushResumePersistence();
+    window.removeEventListener("pagehide", flushResumePersistence);
+    document.removeEventListener("visibilitychange", flushWhenHidden);
+  });
+}
 
 const parseTimestamp = (value?: string): number | null => {
   if (!value) {
@@ -206,17 +218,27 @@ const normalizeImportedResume = (
 // 同步简历到文件系统
 const syncResumeToFile = async (
   resumeData: ResumeData,
-  prevResume?: ResumeData
+  prevResume?: ResumeData,
+  isCurrent: () => boolean = () => true
 ) => {
-  if (typeof window === "undefined") {
+  if (typeof window === "undefined" || typeof indexedDB === "undefined") {
     return;
   }
 
   try {
-    const directory = await getSavedSyncDirectory();
-    if (!directory) {
+    const handle = await getFileHandle("syncDirectory");
+    if (!handle) {
       return;
     }
+
+    const hasPermission = await verifyPermission(handle);
+    if (!hasPermission) {
+      return;
+    }
+
+    if (!isCurrent()) return;
+
+    const dirHandle = handle as FileSystemDirectoryHandle;
 
     if (
       prevResume &&
@@ -224,16 +246,23 @@ const syncResumeToFile = async (
       prevResume.title !== resumeData.title
     ) {
       try {
-        await directory.removeFile(`${prevResume.title}.json`);
+        await dirHandle.removeEntry(`${prevResume.title}.json`);
       } catch (error) {
         console.warn("Error deleting old file:", error);
       }
     }
 
-    await directory.writeFile(
-      `${resumeData.title}.json`,
-      JSON.stringify(resumeData, null, 2)
-    );
+    const fileName = `${resumeData.title}.json`;
+    const fileHandle = await dirHandle.getFileHandle(fileName, {
+      create: true,
+    });
+    const writable = await fileHandle.createWritable();
+    await writable.write(JSON.stringify(resumeData, null, 2));
+    await writable.close();
+    if (isCurrent()) {
+      const file = await fileHandle.getFile();
+      noteResumeFileVersion(resumeData.id, file.lastModified);
+    }
   } catch (error) {
     console.error("Error syncing resume to file:", error);
   }
@@ -241,15 +270,29 @@ const syncResumeToFile = async (
 
 // 防抖同步：按简历合并高频写入，避免不同简历之间互相取消文件同步
 const pendingSyncs = new Map<string, PendingSync>();
+const syncRevisions = new Map<string, number>();
+
+const nextSyncRevision = (resumeId: string) => {
+  const revision = (syncRevisions.get(resumeId) ?? 0) + 1;
+  syncRevisions.set(resumeId, revision);
+  return revision;
+};
 
 const clearPendingSync = (resumeId: string) => {
+  nextSyncRevision(resumeId);
   const pendingSync = pendingSyncs.get(resumeId);
-  if (!pendingSync) {
-    return;
-  }
-
-  clearTimeout(pendingSync.timer);
+  if (pendingSync?.timer) clearTimeout(pendingSync.timer);
   pendingSyncs.delete(resumeId);
+};
+
+export const hasPendingResumeSync = (resumeId: string) => pendingSyncs.has(resumeId);
+
+export const getPendingResumeSyncIds = () => Array.from(pendingSyncs.keys());
+
+export const cancelPendingResumeSync = (resumeId: string) => clearPendingSync(resumeId);
+
+export const cancelPendingResumeSyncs = () => {
+  for (const resumeId of getPendingResumeSyncIds()) clearPendingSync(resumeId);
 };
 
 const debouncedSyncToFile = (
@@ -262,15 +305,30 @@ const debouncedSyncToFile = (
   }
 
   const prevResumeForSync = pendingSync?.prevResume ?? prevResume;
-  const timer = setTimeout(() => {
-    syncResumeToFile(resumeData, prevResumeForSync);
-    pendingSyncs.delete(resumeData.id);
+  const revision = nextSyncRevision(resumeData.id);
+  const pending: PendingSync = {
+    prevResume: prevResumeForSync,
+    revision,
+  };
+
+  pending.timer = setTimeout(() => {
+    void (async () => {
+      pending.timer = undefined;
+      try {
+        await syncResumeToFile(
+          resumeData,
+          prevResumeForSync,
+          () => syncRevisions.get(resumeData.id) === revision
+        );
+      } finally {
+        if (pendingSyncs.get(resumeData.id) === pending) {
+          pendingSyncs.delete(resumeData.id);
+        }
+      }
+    })();
   }, 1500);
 
-  pendingSyncs.set(resumeData.id, {
-    timer,
-    prevResume: prevResumeForSync,
-  });
+  pendingSyncs.set(resumeData.id, pending);
 };
 
 export const useResumeStore = create(
@@ -294,10 +352,10 @@ export const useResumeStore = create(
         let initialResumeData: any;
         if (isBlank) {
           initialResumeData =
-            locale === "en" ? blankResumeStateEn : blankResumeState;
+            (locale === "en" || locale === "ar") ? blankResumeStateEn : blankResumeState;
         } else {
           initialResumeData =
-            locale === "en" ? initialResumeStateEn : initialResumeState;
+            (locale === "en" || locale === "ar") ? initialResumeStateEn : initialResumeState;
         }
 
         const id = generateUUID();
@@ -311,7 +369,7 @@ export const useResumeStore = create(
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
           templateId: template?.id,
-          title: `${locale === "en" ? "New Resume" : "新建简历"} ${id.slice(
+          title: `${(locale === "en" || locale === "ar") ? "New Resume" : "新建简历"} ${id.slice(
             0,
             6
           )}`,
@@ -379,13 +437,18 @@ export const useResumeStore = create(
       },
 
       // 从文件更新，直接更新resumes
-      updateResumeFromFile: (resume, sourceModifiedAt) => {
+      updateResumeFromFile: (resume, sourceModifiedAt, options) => {
         const localResume = get().resumes[resume.id];
-        if (!shouldImportResumeFromFile(resume, localResume, sourceModifiedAt)) {
+        if (
+          !options?.force &&
+          !shouldImportResumeFromFile(resume, localResume, sourceModifiedAt)
+        ) {
           return false;
         }
 
-        const importedResume = normalizeImportedResume(resume, sourceModifiedAt);
+        const importedResume = options?.force
+          ? resume
+          : normalizeImportedResume(resume, sourceModifiedAt);
         clearHistoryGroup(importedResume.id);
         clearPendingSync(importedResume.id);
 
@@ -519,11 +582,15 @@ export const useResumeStore = create(
 
         (async () => {
           try {
-            const directory = await getSavedSyncDirectory();
-            if (!directory) return;
+            const handle = await getFileHandle("syncDirectory");
+            if (!handle) return;
 
+            const hasPermission = await verifyPermission(handle);
+            if (!hasPermission) return;
+
+            const dirHandle = handle as FileSystemDirectoryHandle;
             try {
-              await directory.removeFile(`${resume.title}.json`);
+              await dirHandle.removeEntry(`${resume.title}.json`);
             } catch (error) {}
           } catch (error) {
             console.error("Error deleting resume file:", error);
@@ -551,7 +618,7 @@ export const useResumeStore = create(
           ...structuredClone(originalResume),
           id: newId,
           title: `${originalResume.title} (${
-            locale === "en" ? "Copy" : "复制"
+            (locale === "en" || locale === "ar") ? "Copy" : "复制"
           })`,
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
@@ -972,16 +1039,18 @@ export const useResumeStore = create(
     }),
     {
       name: "resume-storage",
-      storage: createJSONStorage<PersistedResumeStore>(() =>
-        createSafeLocalStorage()
-      ),
+      storage: resumePersistence.storage,
       partialize: (state): PersistedResumeStore => ({
         resumes: state.resumes,
         activeResumeId: state.activeResumeId,
       }),
       merge: (persistedState, currentState) => {
         const persisted = persistedState as Partial<PersistedResumeStore>;
-        const resumes = persisted.resumes ?? currentState.resumes;
+        const resumes = Object.fromEntries(
+          Object.entries(persisted.resumes ?? currentState.resumes).map(
+            ([id, resume]) => [id, removeDefaultResumeLogos(resume)]
+          )
+        );
         const activeResumeId =
           persisted.activeResumeId ?? currentState.activeResumeId;
 

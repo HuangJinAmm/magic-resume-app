@@ -3,36 +3,33 @@ import {
   HeadContent,
   Outlet,
   Scripts,
-  redirect,
-  useLocation,
+  useRouterState,
 } from "@tanstack/react-router";
 import appCss from "../app/globals.css?url";
-import appFontCss from "../app/font.css?url";
+import landingCss from "@/components/home/landing.css?url";
+import offerinCss from "@/components/offerin/offerin.scss?url";
+import appFontCss from "@/app/font.css?url";
+import tiptapCss from "@/styles/tiptap.scss?url";
 import sonnerCss from "sonner/dist/styles.css?url";
 import { NextIntlClientProvider } from "@/i18n/compat/client";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import zhMessages from "@/i18n/locales/zh.json";
 import enMessages from "@/i18n/locales/en.json";
+import arMessages from "@/i18n/locales/ar.json";
 import { Providers } from "@/app/providers";
-import { Toaster } from "@/components/ui/sonner";
-import { getPreferredLocale } from "@/i18n/runtime";
+import { getLocaleFromPathname, getPreferredLocale } from "@/i18n/runtime";
+import { LOCALE_CHANGE_EVENT } from "@/hooks/useLocaleSwitch";
+import { locales, type Locale } from "@/i18n/config";
 import { ReactGrab } from "@/components/dev/ReactGrab";
-import { isTauriRuntime } from "@/lib/desktop/env";
-import { installDesktopRuntime } from "@/lib/desktop/bootstrap";
 
 export const Route = createRootRoute({
-  beforeLoad: ({ location }) => {
-    if (!isTauriRuntime()) return;
-
-    // 桌面端静态入口（SPA 兜底页）直接进入工作区，避免短暂展示 not-found。
-    const pathname = location.pathname.replace(/\/$/, "") || "/";
-    if (pathname === "/index.html") {
-      throw redirect({ to: "/app/dashboard/resumes" });
-    }
-  },
   head: () => ({
     meta: [
       { charSet: "utf-8" },
+      {
+        name: "baidu-site-verification",
+        content: "codeva-us6tyoiVto",
+      },
       {
         name: "viewport",
         content: "width=device-width, initial-scale=1, viewport-fit=cover",
@@ -44,24 +41,15 @@ export const Route = createRootRoute({
         rel: "stylesheet",
         href: appCss,
       },
+      // Keep landing styles ready before client-side navigation renders the page.
       {
         rel: "stylesheet",
-        href: appFontCss,
+        href: landingCss,
       },
-      // React owns this link, so toast styles survive a document remount.
+      // Load before route navigation, and keep one stylesheet through hydration.
       {
         rel: "stylesheet",
-        href: sonnerCss,
-      },
-      // 标题字体 Newsreader 自托管（latin 子集），避免渲染阻塞的外链请求。
-      // 简历正文字体 Alibaba PuHuiTi 体积大、仅用于简历文档，不再全局 preload，
-      // 由 @font-face 按需加载（font-display: swap）。
-      {
-        rel: "preload",
-        href: "/fonts/Newsreader-latin.woff2",
-        as: "font",
-        type: "font/woff2",
-        crossOrigin: "anonymous",
+        href: offerinCss,
       },
     ],
   }),
@@ -70,26 +58,63 @@ export const Route = createRootRoute({
 });
 
 function RootComponent() {
-  const pathname = useLocation({
-    select: (location) => location.pathname,
+  // Follow the resolved location so the landing theme only changes after the
+  // outlet has actually left the landing page, not while the next route loads.
+  const pathname = useRouterState({
+    select: (state) => (state.resolvedLocation ?? state.location).pathname,
   });
-  const locale = getPreferredLocale(pathname);
-  const messages = locale === "en" ? enMessages : zhMessages;
+  const landingLocale = getLocaleFromPathname(pathname);
+  const isLandingPage =
+    landingLocale !== null &&
+    pathname.replace(/\/$/, "") === `/${landingLocale}`;
+  const isOfferInPage = pathname.includes("/offerin");
+  const forceLight = isLandingPage || isOfferInPage;
+
+  const [locale, setLocale] = useState<Locale>(() => getPreferredLocale(pathname));
 
   useEffect(() => {
-    document.cookie = `NEXT_LOCALE=${locale}; path=/; max-age=31536000`;
-  }, [locale]);
+    const nextFromPath = getLocaleFromPathname(pathname);
+    if (nextFromPath && nextFromPath !== locale) {
+      setLocale(nextFromPath);
+    }
+  }, [pathname, locale]);
 
   useEffect(() => {
-    // 模板预览等场景会以 iframe 复用本路由，桌面运行时只在顶层窗口安装一次。
-    if (!isTauriRuntime() || window.self !== window.top) return;
-    installDesktopRuntime();
+    const handleLocaleChange = (e: Event) => {
+      const customEvent = e as CustomEvent<Locale>;
+      if (customEvent.detail && locales.includes(customEvent.detail)) {
+        setLocale(customEvent.detail);
+      }
+    };
+    window.addEventListener(LOCALE_CHANGE_EVENT, handleLocaleChange);
+    return () => {
+      window.removeEventListener(LOCALE_CHANGE_EVENT, handleLocaleChange);
+    };
   }, []);
 
+  const messages = locale === "en" ? enMessages : locale === "ar" ? arMessages : zhMessages;
+
+  useEffect(() => {
+    document.cookie = `NEXT_LOCALE=${locale}; path=/; max-age=31536000; SameSite=Lax`;
+  }, [locale]);
+
+  // React does not patch <html> attributes after hydration (suppressHydrationWarning),
+  // so keep lang and dir in sync with the active locale on every change.
+  useEffect(() => {
+    document.documentElement.lang = locale;
+    document.documentElement.dir = locale === "ar" ? "rtl" : "ltr";
+  }, [locale]);
+
   return (
-    <html lang={locale} suppressHydrationWarning>
+    <html lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} suppressHydrationWarning>
       <head>
         <HeadContent />
+        {/* Discover editor styles before the browser-only service chunk loads. */}
+        {!forceLight && <>
+          <link rel="stylesheet" href={appFontCss} />
+          <link rel="stylesheet" href={tiptapCss} />
+          <link rel="stylesheet" href={sonnerCss} />
+        </>}
         <link rel="icon" href="/favicon.ico?v=2" />
         <link rel="icon" href="/icon.png" />
       </head>
@@ -99,10 +124,9 @@ function RootComponent() {
           messages={messages}
           timeZone="Asia/Shanghai"
         >
-          <Providers>
+          <Providers forcedTheme={forceLight ? "light" : undefined}>
             <ReactGrab />
             <Outlet />
-            <Toaster position="top-center" richColors />
           </Providers>
         </NextIntlClientProvider>
         <Scripts />

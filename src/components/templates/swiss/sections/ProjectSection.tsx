@@ -1,8 +1,9 @@
 import React from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import * as Icons from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import SectionTitle from "./SectionTitle";
 import SectionWrapper from "../../shared/SectionWrapper";
+import SectionLogo from "../../shared/SectionLogo";
 import { Project, GlobalSettings } from "@/types/resume";
 import { normalizeRichTextContent } from "@/lib/richText";
 import { formatDateString } from "@/lib/utils";
@@ -36,6 +37,7 @@ const ProjectSection: React.FC<ProjectSectionProps> = ({ projects, globalSetting
                                 {/* 项目排版头部 */}
                                 <div className="flex items-baseline justify-between gap-3">
                                     <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+                                        <SectionLogo src={project.logo} config={project.logoConfig} size={globalSettings?.subheaderSize || 16} />
                                         <h4 
                                             className="font-extrabold text-slate-800 tracking-tight"
                                             style={{ fontSize: `${globalSettings?.subheaderSize || 16}px` }}
@@ -60,7 +62,7 @@ const ProjectSection: React.FC<ProjectSectionProps> = ({ projects, globalSetting
                                                 className="flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-slate-50 border border-slate-100 hover:bg-slate-100 transition-colors text-slate-500 font-medium"
                                                 title={projectLink.title}
                                             >
-                                                <Icons.ExternalLink className="w-3 h-3 shrink-0" style={{ color: themeColor }} />
+                                                <ExternalLink className="w-3 h-3 shrink-0" style={{ color: themeColor }} />
                                                 <span>{projectLink.label}</span>
                                             </a>
                                         )}
@@ -68,7 +70,7 @@ const ProjectSection: React.FC<ProjectSectionProps> = ({ projects, globalSetting
                                     <div 
                                         className="ml-auto self-center font-mono text-slate-400 bg-slate-50 border border-slate-100/80 px-2 py-0.5 rounded text-[11px] font-semibold shrink-0"
                                     >
-                                        {formatDateString(project.date, locale)}
+                                        {formatDateString(project.date, locale, globalSettings?.dateFormat)}
                                     </div>
                                 </div>
 
@@ -108,4 +110,4 @@ const ProjectSection: React.FC<ProjectSectionProps> = ({ projects, globalSetting
     );
 };
 
-export default ProjectSection;
+export default React.memo(ProjectSection);

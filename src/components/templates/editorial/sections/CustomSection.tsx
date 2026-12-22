@@ -1,6 +1,8 @@
+import { memo } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import SectionTitle from "./SectionTitle";
 import SectionWrapper from "../../shared/SectionWrapper";
+import SectionLogo from "../../shared/SectionLogo";
 import { GlobalSettings, CustomItem } from "@/types/resume";
 import { normalizeRichTextContent } from "@/lib/richText";
 import { formatDateString } from "@/lib/utils";
@@ -26,7 +28,10 @@ const CustomSection = ({ sectionId, title, items, globalSettings, showTitle = tr
           <motion.div key={item.id} layout="position" className="relative pb-6 last:pb-0" style={{ marginTop: `${globalSettings?.paragraphSpacing}px` }}>
             <motion.div layout="position" className="flex items-center gap-2">
               <div className="flex-[1.5]">
-                <h4 className="font-bold text-black" style={{ fontSize: `${globalSettings?.subheaderSize || 18}px` }}>{item.title}</h4>
+                <h4 className="font-bold text-black flex items-center gap-2" style={{ fontSize: `${globalSettings?.subheaderSize || 18}px` }}>
+                  <SectionLogo src={item.logo} config={item.logoConfig} size={globalSettings?.subheaderSize || 18} />
+                  {item.title}
+                </h4>
               </div>
               {item.subtitle && (
                 <motion.div layout="position" className="flex-1 text-gray-500" style={{ fontSize: `${globalSettings?.subheaderSize || 16}px` }}>
@@ -34,7 +39,7 @@ const CustomSection = ({ sectionId, title, items, globalSettings, showTitle = tr
                 </motion.div>
               )}
               <span className="flex-1 text-right text-gray-500 shrink-0" style={{ fontSize: `${globalSettings?.subheaderSize || 16}px` }}>
-                {formatDateString(item.dateRange, locale)}
+                {formatDateString(item.dateRange, locale, globalSettings?.dateFormat)}
               </span>
             </motion.div>
             {item.description && (
@@ -52,4 +57,4 @@ const CustomSection = ({ sectionId, title, items, globalSettings, showTitle = tr
   );
 };
 
-export default CustomSection;
+export default memo(CustomSection);

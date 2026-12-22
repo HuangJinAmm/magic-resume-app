@@ -11,13 +11,13 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { initialResumeState, initialResumeStateEn } from "@/config/initialResumeData";
 import type { ResumeTemplate } from "@/types/template";
-import { normalizeFontFamily } from "@/utils/fonts";
 
 // 模板 UI 按需加载，避免把全部模板组件打进首屏 chunk。
 const ResumeTemplateComponent = lazy(() => import("@/components/templates"));
 
 const A4_WIDTH_PX = 793.700787;
 const PREVIEW_MODAL_SCALE = 0.529166667;
+const PREVIEW_FONT_FAMILY = "system-ui, sans-serif";
 
 const PRESET_COLORS = [
   { name: "default", value: "" },
@@ -141,7 +141,7 @@ const TemplateCardItem = ({
                   transform: `scale(${scale})`,
                   transformOrigin: "top left",
                   padding: `${template.spacing.contentPadding}px`,
-                  fontFamily: normalizeFontFamily(previewData.globalSettings?.fontFamily),
+                  fontFamily: PREVIEW_FONT_FAMILY,
                 }}
               >
                 <Suspense fallback={null}>
@@ -239,7 +239,7 @@ const TemplatesPage = () => {
     }
   };
 
-  const baseData = locale === "en" ? initialResumeStateEn : initialResumeState;
+  const baseData = (locale === "en" || locale === "ar") ? initialResumeStateEn : initialResumeState;
   const activePreviewTemplate =
     DEFAULT_TEMPLATES.find((template) => template.id === previewTemplate) ??
     null;
@@ -357,14 +357,7 @@ const TemplatesPage = () => {
                           transform: `scale(${PREVIEW_MODAL_SCALE})`,
                           transformOrigin: "top left",
                           padding: `${activePreviewTemplate.spacing.contentPadding}px`,
-                          fontFamily: normalizeFontFamily(
-                            buildTemplatePreviewData(
-                              baseData,
-                              activePreviewTemplate,
-                              selectedColor,
-                              "template-preview-modal"
-                            ).globalSettings?.fontFamily
-                          ),
+                          fontFamily: PREVIEW_FONT_FAMILY,
                         }}
                       >
                         <Suspense fallback={null}>

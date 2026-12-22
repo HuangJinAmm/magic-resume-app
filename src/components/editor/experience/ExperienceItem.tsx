@@ -13,6 +13,7 @@ import { Experience } from "@/types/resume";
 import ThemeModal from "@/components/shared/ThemeModal";
 import { useResumeStore } from "@/store/useResumeStore";
 import { useTranslations } from "@/i18n/compat/client";
+import LogoSelector from "@/components/shared/LogoSelector";
 
 interface ProjectEditorProps {
   experience: Experience;
@@ -51,6 +52,25 @@ const ProjectEditor: React.FC<ProjectEditorProps> = ({
             placeholder={t("placeholders.position")}
           />
         </div>
+        <div className="bg-card rounded-xl p-3 border border-border">
+          <LogoSelector
+            logo={experience.logo}
+            config={experience.logoConfig}
+            onLogoChange={(logo, config) => {
+              onSave({
+                ...experience,
+                logo: logo || "",
+                logoConfig: config,
+              });
+            }}
+            onConfigChange={(config) => {
+              onSave({
+                ...experience,
+                logoConfig: config,
+              });
+            }}
+          />
+        </div>
         <Field
           label={t("labels.date")}
           value={experience.date}
@@ -74,7 +94,8 @@ const ProjectEditor: React.FC<ProjectEditorProps> = ({
 const ExperienceItem = ({ experience }: { experience: Experience }) => {
   const dragControls = useDragControls();
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const { updateExperience, deleteExperience } = useResumeStore();
+  const updateExperience = useResumeStore((state) => state.updateExperience);
+  const deleteExperience = useResumeStore((state) => state.deleteExperience);
   const [isUpdating, setIsUpdating] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
@@ -114,7 +135,7 @@ const ExperienceItem = ({ experience }: { experience: Experience }) => {
           dragControls.start(event);
         }}
         className={cn(
-          "w-12 flex items-center justify-center border-r shrink-0 touch-none",
+          "w-12 flex items-center justify-center border-e shrink-0 touch-none",
           "border-border",
           expandedId === experience.id
             ? "cursor-not-allowed"
@@ -156,7 +177,7 @@ const ExperienceItem = ({ experience }: { experience: Experience }) => {
               {experience.company || "家里蹲公司"}
             </h3>
           </div>
-          <div className="flex items-center gap-2 ml-4 shrink-0">
+          <div className="flex items-center gap-2 ms-4 shrink-0">
             <Button
               variant="ghost"
               size="sm"

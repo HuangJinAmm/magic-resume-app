@@ -64,7 +64,8 @@ const PreviewPanel = React.forwardRef<HTMLDivElement, PreviewPanelProps>(
     },
     ref
   ) => {
-    const { activeResume, setActiveSection } = useResumeStore();
+    const activeResume = useResumeStore((state) => state.activeResume);
+    const setActiveSection = useResumeStore((state) => state.setActiveSection);
     const selectedFontFamily = normalizeFontFamily(
       activeResume?.globalSettings?.fontFamily
     );
@@ -85,7 +86,6 @@ const PreviewPanel = React.forwardRef<HTMLDivElement, PreviewPanelProps>(
 
     const { contentHeight, scaleFactor, pageCount, cannotFit } = useAutoOnePage({
       contentRef: resumeContentRef,
-      content: activeResume,
       pagePadding,
       enabled: autoOnePageEnabled,
     });
@@ -147,6 +147,7 @@ const PreviewPanel = React.forwardRef<HTMLDivElement, PreviewPanelProps>(
             <div
               ref={resumeContentRef}
               id="resume-preview"
+              dir="ltr"
               data-resume-document
               data-auto-one-page={autoOnePageEnabled}
               data-page-count={pageCount}
@@ -237,4 +238,4 @@ const PreviewPanel = React.forwardRef<HTMLDivElement, PreviewPanelProps>(
 
 PreviewPanel.displayName = "PreviewPanel";
 
-export default PreviewPanel;
+export default React.memo(PreviewPanel);

@@ -10,7 +10,11 @@ import { useState } from "react";
 import { Slider } from "@/components/ui/slider";
 
 const CertificateItem = ({ certificate }: { certificate: Certificate }) => {
-    const { updateCertificate, removeCertificate, setDraggingProjectId } = useResumeStore();
+    const updateCertificate = useResumeStore((state) => state.updateCertificate);
+    const removeCertificate = useResumeStore((state) => state.removeCertificate);
+    const setDraggingProjectId = useResumeStore(
+        (state) => state.setDraggingProjectId
+    );
     const dragControls = useDragControls();
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
     const t = useTranslations("workbench.certificatesPanel");
@@ -37,7 +41,7 @@ const CertificateItem = ({ certificate }: { certificate: Certificate }) => {
                     onPointerUp={() => setDraggingProjectId(null)}
                     onPointerCancel={() => setDraggingProjectId(null)}
                     className={cn(
-                        "w-8 flex items-center justify-center border-r shrink-0 touch-none",
+                        "w-8 flex items-center justify-center border-e shrink-0 touch-none",
                         "border-border cursor-grab hover:bg-muted/50"
                     )}
                 >
@@ -45,7 +49,7 @@ const CertificateItem = ({ certificate }: { certificate: Certificate }) => {
                 </div>
 
                 {/* Thumbnail Preview */}
-                <div className="w-24 border-r border-border shrink-0 bg-muted/20 p-2 flex items-center justify-center overflow-hidden">
+                <div className="w-24 border-e border-border shrink-0 bg-muted/20 p-2 flex items-center justify-center overflow-hidden">
                     <img src={certificate.url} alt="cert" className="max-w-full max-h-full object-contain drop-shadow-sm" />
                 </div>
 
@@ -56,7 +60,7 @@ const CertificateItem = ({ certificate }: { certificate: Certificate }) => {
                         <Button
                             variant="ghost"
                             size="sm"
-                            className="text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/50 -mr-2"
+                            className="text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/50 -me-2"
                             onClick={() => setDeleteDialogOpen(true)}
                         >
                             <Trash2 className="w-4 h-4" />
